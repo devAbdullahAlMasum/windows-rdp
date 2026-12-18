@@ -3,13 +3,11 @@ on: workflow_dispatch
 jobs:
   rdp:
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - name: Enable RDP & Tunnel
         run: |
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -Value 0
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
           net user runneradmin StrongPass123!
-          ssh -o StrictHostKeyChecking=no -R 3389:localhost:3389 -N -f ssh.localhost.run
-          Start-Sleep -Seconds 5
-          Write-Host "Tunnel up on ssh.localhost.run (check job log for assigned port)"
-          Write-Host "Connect: xfreerdp /v:ssh.localhost.run:<PORT> /u:runneradmin /p:StrongPass123!"
+          ssh -n -T -o PubkeyAuthentication=no -o BatchMode=yes -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -p 443 -R0:127.0.0.1:3389 tcp@free.pinggy.io
