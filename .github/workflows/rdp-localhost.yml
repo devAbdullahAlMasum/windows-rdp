@@ -10,4 +10,29 @@ jobs:
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -Value 0
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
           net user runneradmin StrongPass123!
-          ssh -n -T -o PubkeyAuthentication=no -o BatchMode=yes -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -p 443 -R0:127.0.0.1:3389 tcp@free.pinggy.io
+          cmd /c 'ssh-keygen -q -t ed25519 -N "" -f %TEMP%\k'
+          $out = "$env:TEMP\pinggy_out.txt"
+          $err = "$env:TEMP\pinggy_err.txt"
+          $p = Start-Process -FilePath ssh -ArgumentList '-n','-T','-i',"$env:TEMP\k",'-o','IdentitiesOnly=yes','-o','BatchMode=yes','-o','StrictHostKeyChecking=no','-o','ServerAliveInterval=30','-p','443','-R0:127.0.0.1:3389','tcp@free.pinggy.io' -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -PassThru
+          $addr = $null
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 1
+            if (Test-Path $out) {
+              $txt = Get-Content $out -Raw
+              if ($txt -match 'tcp://[^\s]+') {
+                $addr = $Matches[0]
+                break
+              }
+            }
+            if ($p.HasExited) { break }
+          }
+          if (-not $addr) {
+            if (Test-Path $out) { Get-Content $out }
+            if (Test-Path $err) { Get-Content $err }
+            exit 1
+          }
+          $hostPort = $addr -replace '^tcp://',''
+          Write-Host "::notice::RDP endpoint: $hostPort (user: runneradmin / pass: StrongPass123!)"
+          Write-Host "Connect: xfreerdp /v:$hostPort /u:runneradmin /p:StrongPass123! /cert:ignore"
+          "RDP endpoint: ``$hostPort`` (user: ``runneradmin`` / pass: ``StrongPass123!``)" >> $env:GITHUB_STEP_SUMMARY
+          Wait-Process -Id $p.Id
