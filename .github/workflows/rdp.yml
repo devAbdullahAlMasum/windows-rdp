@@ -1,0 +1,14 @@
+name: Windows RDP
+on: workflow_dispatch
+jobs:
+  rdp:
+    runs-on: windows-latest
+    steps:
+      - name: Enable RDP & Tunnel
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          net user runneradmin StrongPass123!
+          choco install ngrok -y
+          ngrok config add-authtoken ${{ secrets.NGROK_AUTHTOKEN }}
+          ngrok tcp 3389
