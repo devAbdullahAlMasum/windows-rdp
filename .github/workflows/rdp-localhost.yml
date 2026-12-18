@@ -1,11 +1,15 @@
 name: Windows RDP (no login tunnel)
 on: workflow_dispatch
+permissions:
+  statuses: write
 jobs:
   rdp:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
       - name: Enable RDP & Tunnel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -Value 0
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
@@ -32,9 +36,6 @@ jobs:
             exit 1
           }
           $hostPort = $addr -replace '^tcp://',''
-          "SSH_PID=$($p.Id)" >> $env:GITHUB_ENV
-          Write-Host "::notice::$hostPort"
+          gh api -X POST "repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA" -f state=pending -f context=rdp -f description="$hostPort" | Out-Null
           Write-Host "Connect: xfreerdp /v:$hostPort /u:runneradmin /p:StrongPass123! /cert:ignore"
-          "RDP endpoint: ``$hostPort``" >> $env:GITHUB_STEP_SUMMARY
-      - name: Keep Tunnel Alive
-        run: Wait-Process -Id $env:SSH_PID
+          Wait-Process -Id $p.Id
