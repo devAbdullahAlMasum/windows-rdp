@@ -32,7 +32,9 @@ jobs:
             exit 1
           }
           $hostPort = $addr -replace '^tcp://',''
-          Write-Host "::notice::RDP endpoint: $hostPort (user: runneradmin / pass: StrongPass123!)"
+          "SSH_PID=$($p.Id)" >> $env:GITHUB_ENV
+          Write-Host "::notice::$hostPort"
           Write-Host "Connect: xfreerdp /v:$hostPort /u:runneradmin /p:StrongPass123! /cert:ignore"
-          "RDP endpoint: ``$hostPort`` (user: ``runneradmin`` / pass: ``StrongPass123!``)" >> $env:GITHUB_STEP_SUMMARY
-          Wait-Process -Id $p.Id
+          "RDP endpoint: ``$hostPort``" >> $env:GITHUB_STEP_SUMMARY
+      - name: Keep Tunnel Alive
+        run: Wait-Process -Id $env:SSH_PID
